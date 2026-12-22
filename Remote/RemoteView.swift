@@ -142,7 +142,7 @@ private struct Key: ButtonStyle {
     var lit = false, height = 52.0
     func makeBody(configuration c: Configuration) -> some View {
         c.label.frame(maxWidth: .infinity).frame(height: height).foregroundStyle(lit ? Color.ground : Color.ink)
-            .background(lit ? Color.accent : c.isPressed ? Color.keyDown : Color.key, in: RoundedRectangle(cornerRadius: 16)).contentShape(Rectangle())
+            .background(lit ? Color.remoteAccent : c.isPressed ? Color.keyDown : Color.key, in: RoundedRectangle(cornerRadius: 16)).contentShape(Rectangle())
     }
 }
 /// A key with a second action when held.
@@ -151,7 +151,7 @@ private struct HoldKey: View {
     @State private var down = false
     var body: some View {
         Text(title).frame(maxWidth: .infinity).frame(height: 52).foregroundStyle(lit ? Color.ground : Color.ink)
-            .background(lit ? Color.accent : down ? Color.keyDown : Color.key, in: RoundedRectangle(cornerRadius: 16)).contentShape(Rectangle())
+            .background(lit ? Color.remoteAccent : down ? Color.keyDown : Color.key, in: RoundedRectangle(cornerRadius: 16)).contentShape(Rectangle())
             .onTapGesture { UIImpactFeedbackGenerator(style: .light).impactOccurred(); tap() }
             .onLongPressGesture(minimumDuration: 0.7) { UIImpactFeedbackGenerator(style: .heavy).impactOccurred(); hold() } onPressingChanged: { down = $0 }
             .accessibilityElement().accessibilityLabel(title).accessibilityAddTraits(.isButton).accessibilityAction { tap() }.accessibilityAction(named: "Turn fully off") { hold() }
