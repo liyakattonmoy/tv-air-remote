@@ -90,12 +90,12 @@ private struct Pad: View {
             .gesture(DragGesture(minimumDistance: 0).updating($held) { _, s, _ in s = true }.onChanged { g in
                 if began == nil { let t = Date.now; began = t; start = t; last = .zero; travelled = 0
                     if !model.touchpad { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { if began == t && !model.touchpad { model.point(true) } } } }
-                let dx = g.translation.width - last.width, dy = g.translation.height - last.height; last = g.translation; travelled += abs(dx) + abs(dy)
-                if model.touchpad && travelled > 4 { let k = 2.2 + min(2.5, (abs(dx) + abs(dy)) / 8); model.tv.move(dx: Int((dx * k).rounded()), dy: Int((dy * k).rounded())) }
+                let dx = g.translation.width - last.width, dy = g.translation.height - last.height; last = g.translation; travelled = max(travelled, hypot(g.translation.width, g.translation.height))
+                if model.touchpad && travelled > 8 { let k = 2.2 + min(2.5, (abs(dx) + abs(dy)) / 8); model.tv.move(dx: Int((dx * k).rounded()), dy: Int((dy * k).rounded())) }
             }.onEnded { _ in
                 let quick = Date.now.timeIntervalSince(start) < 0.2
                 began = nil; model.point(false)
-                if quick && travelled <= (model.touchpad ? 4 : 12) { UIImpactFeedbackGenerator(style: .medium).impactOccurred(); model.tv.click() }
+                if quick && travelled <= (model.touchpad ? 8 : 12) { UIImpactFeedbackGenerator(style: .medium).impactOccurred(); model.tv.click() }
             })
             .onChange(of: held) { _, now in if !now { began = nil; model.point(false) } }
             .onDisappear { began = nil; model.point(false) }
@@ -127,11 +127,14 @@ private struct KeyboardBridge: UIViewRepresentable {
         /// Sends only what changed, so corrections and dictation arrive right.
         @objc func changed(_ f: UITextField) {
             guard f.markedTextRange == nil else { return }
-            let t = f.text ?? ""
-            guard t.hasPrefix(C.filler) else { model.tv.erase(max(1, sent.count)); if !t.isEmpty { model.tv.type(t) }; sent = t; f.text = C.filler + t; return }
-            let new = String(t.dropFirst()), same = new.commonPrefix(with: sent, options: .literal).count
-            if sent.count > same { model.tv.erase(sent.count - same) }
-            if new.count > same { model.tv.type(String(new.dropFirst(same))) }
+            let raw = f.text ?? "", new = raw.replacingOccurrences(of: C.filler, with: "", options: .literal)
+            if !raw.hasPrefix(C.filler) {
+                f.text = C.filler + new
+                if new.isEmpty { model.tv.erase(max(1, sent.count)); sent = ""; return }
+            }
+            let c = textChange(from: sent, to: new)
+            if c.erase > 0 { model.tv.erase(c.erase) }
+            if !c.type.isEmpty { model.tv.type(c.type) }
             sent = new
         }
         func textFieldShouldReturn(_ f: UITextField) -> Bool { model.tv.enter(); return false }

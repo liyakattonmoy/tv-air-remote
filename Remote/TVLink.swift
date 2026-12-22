@@ -20,7 +20,7 @@ final class TVLink {
     private var main: NWConnection?, pointer: NWConnection?
     private var waiting: [String: ([String: Any]?) -> Void] = [:], lasting: [String: ([String: Any]) -> Void] = [:]
     private var now = Status(), registered = false, run = 0
-    private var edits: [(path: String, payload: [String: Any])] = [], editing = false
+    private var edits: [(path: String, payload: [String: Any])] = [], editing = false, turn = 0, timer = 0
     private var next = 0, host = "", key: String?, pinned: String?, seen: String?, pointerReady = false
 
     func connect(host: String, key: String?, certificate: String?) {
@@ -43,8 +43,9 @@ final class TVLink {
     }
     /// Gives up if a connection is still not usable after six seconds.
     private func limit(_ c: NWConnection?) {
+        timer += 1; let t = timer // only the newest limit counts
         queue.asyncAfter(deadline: .now() + 6) { [weak self, weak c] in
-            guard let self, let c, self.main === c, self.now.state == .connecting else { return }
+            guard let self, let c, self.timer == t, self.main === c, self.now.state == .connecting else { return }
             self.lost()
         }
     }
@@ -53,25 +54,49 @@ final class TVLink {
     // MARK: controls
 
     func move(dx: Int, dy: Int) { if dx != 0 || dy != 0 { point("type:move\ndx:\(dx)\ndy:\(dy)\ndown:0\n\n") } }
-    func click() { point("type:click\n\n") }
-    func press(_ b: Button) { point("type:button\nname:\(b.rawValue)\n\n") }
+    func click() { afterEdits("type:click\n\n") }
+    func press(_ b: Button) { afterEdits("type:button\nname:\(b.rawValue)\n\n") }
     func type(_ text: String) {
         queue.async { [self] in
             if let l = edits.last, l.path == "insertText", let t = l.payload["text"] as? String { edits[edits.count - 1].payload["text"] = t + text } else { edits.append(("insertText", ["text": text, "replace": 0])) }
             nextEdit()
         }
     }
+    /// Drops text that is still waiting before asking the TV to delete.
     /// webOS 4 removes one letter per request, whatever count it is given.
-    func erase(_ count: Int) { queue.async { [self] in for _ in 0..<max(0, count) { edits.append(("deleteCharacters", ["count": 1])) }; nextEdit() } }
+    func erase(_ count: Int) {
+        queue.async { [self] in
+            var n = max(0, count)
+            while n > 0, let l = edits.last, l.path == "insertText", let t = l.payload["text"] as? String {
+                if t.count > n { edits[edits.count - 1].payload["text"] = String(t.dropLast(n)); n = 0 } else { n -= t.count; edits.removeLast() }
+            }
+            for _ in 0..<n { edits.append(("deleteCharacters", ["count": 1])) }
+            nextEdit()
+        }
+    }
     func enter() { queue.async { [self] in edits.append(("sendEnterKey", [:])); nextEdit() } }
+    /// Taps and keys wait for typing to finish, so Search never runs on half the text.
+    private func afterEdits(_ message: String) {
+        queue.async { [self] in
+            if editing || !edits.isEmpty { edits.append(("pointer", ["message": message])) } else { point(message) }
+        }
+    }
     /// Edits go one at a time with a short gap: the TV drops some when they arrive together.
     private func nextEdit() {
         guard !editing, !edits.isEmpty else { return }
         guard registered else { edits = []; return }
-        editing = true; let e = edits.removeFirst(), mine = run
-        ask("com.webos.service.ime/" + e.path, e.payload) { [weak self] _ in
-            self?.queue.asyncAfter(deadline: .now() + 0.08) { guard let self, self.run == mine else { return }; self.editing = false; self.nextEdit() }
+        let e = edits.removeFirst()
+        if e.path == "pointer" { point(e.payload["message"] as? String ?? ""); nextEdit(); return }
+        editing = true; turn += 1
+        let mine = run, t = turn
+        func release(after s: Double) {
+            queue.asyncAfter(deadline: .now() + s) { [weak self] in
+                guard let self, self.run == mine, self.turn == t, self.editing else { return }
+                self.editing = false; self.nextEdit()
+            }
         }
+        ask("com.webos.service.ime/" + e.path, e.payload) { _ in release(after: 0.08) }
+        release(after: 2) // a lost reply must not stop typing
     }
     /// Screen and sound only: the TV stays on the network, so it can be switched back on from here.
     func setScreen(on: Bool, done: ((Bool) -> Void)? = nil) {
