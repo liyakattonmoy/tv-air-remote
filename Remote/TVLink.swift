@@ -205,9 +205,9 @@ final class TVLink {
             c.start(queue: self.queue)
         }
         follow("com.webos.service.ime/registerRemoteKeyboard") { [weak self] p in
-            guard let self, let w = p["currentWidget"] as? [String: Any] else { return }
-            self.now.textBoxOpen = w["focus"] as? Bool ?? false; self.tell()
-            if !self.now.textBoxOpen { self.edits = [] } // nowhere left for them to go
+            guard let self, let w = p["currentWidget"] as? [String: Any], let open = w["focus"] as? Bool else { return }
+            self.now.textBoxOpen = open; self.tell()
+            if !open { self.edits = [] } // nowhere left for them to go
         }
         follow("com.webos.service.tvpower/power/getPowerState") { [weak self] p in
             guard let self, let s = p["state"] as? String else { return }
