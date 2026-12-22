@@ -159,5 +159,5 @@ private struct HoldKey: View {
 }
 private extension Color {
     static let ground = Color(red: 0.05, green: 0.07, blue: 0.086), pad = Color(red: 0.078, green: 0.11, blue: 0.133), key = Color(red: 0.106, green: 0.141, blue: 0.169), keyDown = Color(red: 0.2, green: 0.263, blue: 0.306)
-    static let ink = Color(red: 0.902, green: 0.929, blue: 0.949), quiet = Color(red: 0.624, green: 0.69, blue: 0.737), accent = Color(red: 0.486, green: 0.769, blue: 0.961)
+    static let ink = Color(red: 0.902, green: 0.929, blue: 0.949), quiet = Color(red: 0.624, green: 0.69, blue: 0.737), remoteAccent = Color(red: 0.486, green: 0.769, blue: 0.961)
 }
