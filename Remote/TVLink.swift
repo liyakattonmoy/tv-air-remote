@@ -53,9 +53,22 @@ final class TVLink {
 
     // MARK: controls
 
-    func move(dx: Int, dy: Int) { if dx != 0 || dy != 0 { point("type:move\ndx:\(dx)\ndy:\(dy)\ndown:0\n\n") } }
-    func click() { afterEdits("type:click\n\n") }
-    func press(_ b: Button) { afterEdits("type:button\nname:\(b.rawValue)\n\n") }
+    func move(dx: Int, dy: Int) {
+        guard dx != 0 || dy != 0 else { return }
+        point("type:move\ndx:\(dx)\ndy:\(dy)\ndown:0\n\n")
+        // A tap still waiting for typing would now land somewhere else, so drop it.
+        queue.async { [self] in edits.removeAll { $0.payload["message"] as? String == TVLink.tap } }
+    }
+    private static let tap = "type:click\n\n"
+    func click() { afterEdits(TVLink.tap) }
+    func press(_ b: Button) {
+        let m = "type:button\nname:\(b.rawValue)\n\n"
+        switch b {
+        case .volumeUp, .volumeDown: point(m) // nothing to do with text
+        case .left, .right, .up, .down: afterEdits(m, for: 0.3) // held arrows must not pile up
+        default: afterEdits(m)
+        }
+    }
     func type(_ text: String) {
         queue.async { [self] in
             if let l = edits.last, l.path == "insertText", let t = l.payload["text"] as? String { edits[edits.count - 1].payload["text"] = t + text } else { edits.append(("insertText", ["text": text, "replace": 0])) }
@@ -76,17 +89,21 @@ final class TVLink {
     }
     func enter() { queue.async { [self] in edits.append(("sendEnterKey", [:])); nextEdit() } }
     /// Taps and keys wait for typing to finish, so Search never runs on half the text.
-    private func afterEdits(_ message: String) {
+    private func afterEdits(_ message: String, for life: Double = 60) {
         queue.async { [self] in
-            if editing || !edits.isEmpty { edits.append(("pointer", ["message": message])) } else { point(message) }
+            if editing || !edits.isEmpty { edits.append(("pointer", ["message": message, "until": Date().addingTimeInterval(life)])) } else { point(message) }
         }
     }
     /// Edits go one at a time with a short gap: the TV drops some when they arrive together.
     private func nextEdit() {
         guard !editing, !edits.isEmpty else { return }
         guard registered else { edits = []; return }
+        while let k = edits.first, k.path == "pointer" {
+            edits.removeFirst()
+            if let u = k.payload["until"] as? Date, u > Date() { point(k.payload["message"] as? String ?? "") }
+        }
+        guard !edits.isEmpty else { return }
         let e = edits.removeFirst()
-        if e.path == "pointer" { point(e.payload["message"] as? String ?? ""); nextEdit(); return }
         editing = true; turn += 1
         let mine = run, t = turn
         func release(after s: Double) {
@@ -190,6 +207,7 @@ final class TVLink {
         follow("com.webos.service.ime/registerRemoteKeyboard") { [weak self] p in
             guard let self, let w = p["currentWidget"] as? [String: Any] else { return }
             self.now.textBoxOpen = w["focus"] as? Bool ?? false; self.tell()
+            if !self.now.textBoxOpen { self.edits = [] } // nowhere left for them to go
         }
         follow("com.webos.service.tvpower/power/getPowerState") { [weak self] p in
             guard let self, let s = p["state"] as? String else { return }
