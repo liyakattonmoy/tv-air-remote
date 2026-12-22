@@ -1,0 +1,32 @@
+name: Build iPhone app
+on:
+  push:
+    branches: [main]
+    paths: ['Remote/**', 'TVRemote.xcodeproj/**', 'Info.plist', '.github/workflows/build.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build without signing (AltStore signs it when installing)
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild -project TVRemote.xcodeproj -scheme TVRemote -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -60
+      - name: Package
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/*.app Payload/
+          zip -qry TVRemote.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TVRemote
+          path: TVRemote.ipa
+          if-no-files-found: error
+          retention-days: 14

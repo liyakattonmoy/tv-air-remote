@@ -1,0 +1,29 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TV remote design</title><style>
+*{box-sizing:border-box;margin:0}body{min-height:100vh;background:#d9dee3;font:16px/1.4 -apple-system,system-ui,sans-serif;color:#1c242b;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:20px 16px}
+.phone{width:340px;height:720px;border-radius:52px;background:#0d1216;border:9px solid #05080a;color:#e6edf2;padding:46px 18px 24px;display:flex;flex-direction:column;gap:12px;position:relative;overflow:hidden}
+button{font:inherit;color:inherit;background:#1b242b;border:0;border-radius:16px;height:52px;cursor:pointer;-webkit-tap-highlight-color:transparent}button:active{background:#33434e}button:focus-visible,.pad:focus-visible{outline:3px solid #7cc4f5;outline-offset:2px}
+.row{display:flex;gap:12px}.row button{flex:1}#touch[aria-pressed=true]{background:#7cc4f5;color:#07202f}
+.pad{flex:1;min-height:0;border-radius:26px;background:#141c22;position:relative;display:flex;align-items:center;justify-content:center;text-align:center;cursor:crosshair;touch-action:none;color:#9fb0bc;user-select:none;-webkit-user-select:none}
+.dot{position:absolute;width:20px;height:20px;border-radius:50%;background:#7cc4f5;left:50%;top:26%;margin:-10px;pointer-events:none;transition:transform .12s}.dot.hit{transform:scale(1.9)}
+.arrows{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(2,48px);gap:8px;justify-content:center}.arrows button{height:48px}.arrows .u{grid-column:2}.arrows .l{grid-column:1;grid-row:2}.arrows .d{grid-column:2;grid-row:2}.arrows .r{grid-column:3;grid-row:2}
+.arrows svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#2a343c;padding:12px 8px 26px;transform:translateY(102%);visibility:hidden;transition:transform .25s,visibility .25s}.sheet.up{transform:none;visibility:visible}
+.sheet input{width:100%;height:46px;font:inherit;border:0;border-radius:12px;padding:0 14px;background:#0d1216;color:#e6edf2;margin-bottom:10px}.keys{display:flex;justify-content:center;gap:4px;margin-top:7px}.keys span{flex:0 0 28px;height:38px;border-radius:6px;background:#51606b;display:grid;place-items:center;font-size:17px}
+.demo{background:#fff;color:#1c242b;padding:0 20px;height:46px}.demo:active{background:#eef2f5}@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<div class="phone"><div class="row"><button id="power">Power</button><button id="touch" aria-pressed="false">Touchpad</button></div>
+<div class="row"><button>Back</button><button>Home</button></div><div class="row"><button aria-label="Volume down">Vol −</button><button aria-label="Volume up">Vol +</button></div>
+<div class="arrows"><button class="u" aria-label="Up"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></button><button class="l" aria-label="Left"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button class="d" aria-label="Down"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button><button class="r" aria-label="Right"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
+<div class="pad" id="pad" tabindex="0" aria-label="Pointer area"><i class="dot" id="dot"></i><p id="hint">Hold and move to point<br>Tap to select</p></div>
+<div class="sheet" id="sheet"><input id="txt" aria-label="Type on the TV" placeholder="Type on the TV"><div id="keys" aria-hidden="true"></div></div></div>
+<button class="demo" id="demo">Show a text box opening on the TV</button>
+<script>
+const $=i=>document.getElementById(i),pad=$('pad'),dot=$('dot');let on=true;
+'qwertyuiop asdfghjkl zxcvbnm'.split(' ').forEach(r=>{const d=document.createElement('div');d.className='keys';d.innerHTML=[...r].map(c=>'<span>'+c+'</span>').join('');$('keys').append(d)});
+function hint(){$('hint').innerHTML=!on?'TV is off<br>Press Power to turn it on':$('touch').getAttribute('aria-pressed')==='true'?'Slide to point<br>Tap to select':'Hold and move to point<br>Tap to select';dot.hidden=!on;dot.style.display=on?'':'none'}
+$('touch').onclick=e=>{e.target.setAttribute('aria-pressed',e.target.getAttribute('aria-pressed')!=='true');hint()};
+$('power').onclick=()=>{if(on&&!confirm('Turn off the TV?'))return;on=!on;hint()};
+pad.onpointermove=e=>{const r=pad.getBoundingClientRect();dot.style.left=Math.max(14,Math.min(r.width-14,e.clientX-r.left))+'px';dot.style.top=Math.max(14,Math.min(r.height-14,e.clientY-r.top))+'px'};
+pad.onclick=()=>{dot.classList.add('hit');setTimeout(()=>dot.classList.remove('hit'),130)};
+$('demo').onclick=e=>{const u=$('sheet').classList.toggle('up');e.target.textContent=u?'Close the text box on the TV':'Show a text box opening on the TV';if(u)$('txt').focus({preventScroll:true})};
+</script></body></html>
