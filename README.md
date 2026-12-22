@@ -45,6 +45,8 @@ Download the **TVRemote** artifact from a successful Actions run and unzip it. A
 
 ## Install
 
+**[Download TVRemote.ipa](https://github.com/liyakattonmoy/tv-air-remote/releases/latest/download/TVRemote.ipa)** (unsigned, untested on an iPhone).
+
 Requires iOS 17 or later.
 
 ### Xcode
@@ -56,6 +58,12 @@ Open `TVRemote.xcodeproj` on a Mac. Select your signing team, connect your iPhon
 Follow [INSTALL.md](INSTALL.md) to install AltStore using AltServer, AirDrop the IPA to your iPhone and select it under **My Apps → +**. AltStore signs the app during installation.
 
 With a free Apple ID, renew every seven days. Automatic refresh requires an awake Mac running AltServer on the same Wi-Fi.
+
+## For AI assistants
+
+Start with [llms.txt](llms.txt). It lists the key files and links.
+
+See also [Home Player](https://github.com/liyakattonmoy/home-player-webos), a media player for rooted LG TVs.
 
 ## License
 
